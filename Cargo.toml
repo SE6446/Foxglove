@@ -6,3 +6,4 @@ edition = "2024"
 [dependencies]
 burn = { version = "0.22.1", features = ["wgpu", "vulkan", "autodiff", "store", "safetensors"] }
 burn-store = "0.22.1"
+egui = "0.37.0"

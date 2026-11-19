@@ -1,9 +1,9 @@
-[package]
-name = "Foxglove"
-version = "0.1.0"
-edition = "2024"
+[workspace]
+resolver= "2"
+members = [
+    "foxglove",
+    "oatttack"
+]
 
-[dependencies]
-burn = { version = "0.22.1", features = ["wgpu", "vulkan", "autodiff", "store", "safetensors"] }
-burn-store = "0.22.1"
-egui = "0.37.0"
+[patch.crates-io]
+candle-core = {path = "vendor/candle-core"}

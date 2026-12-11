@@ -1,9 +1,19 @@
-[package]
-name = "Foxglove"
-version = "0.1.0"
-edition = "2024"
+[workspace]
+resolver= "3"
+members = [
+    "foxglove",
+    "methods"
+]
 
-[dependencies]
-burn = { version = "0.22.1", features = ["wgpu", "vulkan", "autodiff", "store", "safetensors"] }
-burn-store = "0.22.1"
-egui = "0.37.0"
+
+[workspace.dependecies]
+methods = {path = "./methods"}
+candle-core = "0.11.0"
+candle = "=0.11.0"
+candle-nn = "=0.11.0"
+candle-transformers = "=0.11.0"
+egui="*"
+
+# In workspace root Cargo.toml
+[patch.crates-io]
+candle-core = {git= "https://github.com/SE6446/candle-core.git", branch="main", features=["vulkan"]}

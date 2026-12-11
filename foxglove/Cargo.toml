@@ -1,7 +1,9 @@
 [package]
 name="foxglove"
 version="0.0.0"
-edition="2026"
+edition="2024"
+
 
 [dependencies]
-oattack
+egui="*"
+methods={path="../methods"}

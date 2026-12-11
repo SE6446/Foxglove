@@ -1,9 +1,19 @@
 [workspace]
-resolver= "2"
+resolver= "3"
 members = [
     "foxglove",
-    "oatttack"
+    "methods"
 ]
 
+
+[workspace.dependecies]
+methods = {path = "./methods"}
+candle-core = "0.11.0"
+candle = "=0.11.0"
+candle-nn = "=0.11.0"
+candle-transformers = "=0.11.0"
+egui="*"
+
+# In workspace root Cargo.toml
 [patch.crates-io]
-candle-core = {path = "vendor/candle-core"}
+candle-core = {git= "https://github.com/SE6446/candle-core.git", branch="main", features=["vulkan"]}

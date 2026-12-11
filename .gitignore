@@ -1,3 +1,7 @@
 /target
 *.lock
 /vendor
+*/.cargo
+/.cargo
+/.zed
+*/.zed

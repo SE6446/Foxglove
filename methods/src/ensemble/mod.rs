@@ -1,8 +1,9 @@
 mod hub;
 mod modified_execution;
-pub mod qwen3_vl;
+mod qwen3_vl;
 
-use candle_core::{DType, Device, Tensor, VulkanDevice};
+use anyhow::Ok;
+use candle_core::{DType, Device, Tensor, Var};
 use candle_nn::VarBuilder;
 use candle_transformers::models::clip::{
     ClipConfig, ClipModel, text_model::ClipTextTransformer, vision_model::ClipVisionTransformer,
@@ -11,18 +12,47 @@ use std::fs;
 
 use hub::Api;
 
-use modified_execution::DeepImageModelHiddenStateExtraction;
+use crate::ensemble::{
+    modified_execution::{
+        DeepClipModelHiddenStateExtraction, QwenImageConfig, chw_to_qwen_vl_inputs,
+    },
+    qwen3_vl::{config::VisionConfig, vision::Qwen3VLVisionModel},
+};
+
+trait Member {
+    fn get_k_hidden_states(&self, pixel_values: &Tensor, k: usize) -> Vec<Tensor>;
+}
 
 struct ClipMember {
     pub model: ClipVisionTransformer,
-    pub clip_config: ClipConfig,
+    pub model_config: ClipConfig,
     pub last_k: u32,
     pub device: Device,
     pub dtype: DType,
 }
 
+impl Member for ClipMember {
+    fn get_k_hidden_states(&self, pixel_values: &Tensor, k: usize) -> Vec<Tensor> {
+        let mut states = self.model.output_k_hidden_states(pixel_values, k)?;
+        return states;
+    }
+}
+
 struct QwenMember {
-    // Placeholder for now
+    pub model: Qwen3VLVisionModel,
+    pub model_config: VisionConfig,
+    pub image_config: QwenImageConfig,
+}
+
+impl Member for QwenMember {
+    fn get_k_hidden_states(&self, pixel_values: &Tensor, k: usize) -> Vec<Tensor> {
+        let (pixel_values, image_grid_thw) =
+            chw_to_qwen_vl_inputs(pixel_values, &self.image_config)?;
+        let states = self
+            .model
+            .output_hidden_states(&pixel_values, &image_grid_thw, k)?;
+        return states;
+    }
 }
 
 pub struct EnsembleConfig {
@@ -31,7 +61,7 @@ pub struct EnsembleConfig {
     pub image_k: Vec<u32>,
 }
 
-struct Ensemble {
+pub struct Ensemble {
     pub weights: Vec<f32>,
     pub clip_members: Vec<ClipMember>,
     pub qwen_members: Vec<QwenMember>, //currently a no-op
@@ -80,7 +110,7 @@ impl Ensemble {
 
                     let member = ClipMember {
                         model,
-                        clip_config: model_config,
+                        model_config,
                         last_k: config.image_k[index],
                         device,
                         dtype,
@@ -104,7 +134,17 @@ impl Ensemble {
         })
     }
 
-    fn get_features(&self, chw_image: Option<Var, Tensor>) -> Result<Vec<Vec<Tensor>>> {
-        // TODO
+    fn get_features(&self, chw_image: Tensor) -> Result<Vec<Vec<Tensor>>> {
+        let mut features: Vec;
+        let index = 0;
+        for model in self.clip_members {
+            let states = model.get_k_hidden_states(&chw_image, self.image_k[index] as usize); //unsafe, we have no gurantee that there is a valid entry there.
+            features.push(states);
+        }
+        for model in self.qwen_members {
+            let states = model.get_k_hidden_states(&chw_image, self.image_k[index] as usize); //unsafe, we have no gurantee that there is a valid entry there.
+            features.push(states);
+        }
+        Ok(features)
     }
 }
